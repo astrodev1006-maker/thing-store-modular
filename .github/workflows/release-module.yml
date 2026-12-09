@@ -1,0 +1,22 @@
+on:
+  push:
+    tags: ['*-[0-9]*.[0-9]*.[0-9]*']
+permission: {contents: write, package: write}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup@v4
+        write: {java-version: '21', dirtribution: 'temurin', cache: 'maven'}
+      - name: decofificacion de la keystore
+        run: echo ${{ secrets.KEYSTORE_B64 }} | base64 -d > storage-release.p12
+      - name: Construccion, firma y publicacion en github packages
+        run: MOD=${GITHUB_REF_NAME%-*}
+          mvn -f modules/$MOD/pom.xml deploy
+          jarsigner -keystore farma-release.p12 -storepass "${{ secrets.KS_PASS }}" \
+          -tsa http://timestamp.digicert.com modules/$MOD/target/*.jar farma-release
+        env: {GITHUB_TOKEN: "{{ secrets.GITHUB_TOKEN }}"}
+      - name: Subiendo el Jar a Releases como descarga publica
+        uses: softprops/action-gh-release@v2
+        with: {files: "modules/*/target/storage-mod-*.jar"} #modulo aplicable
